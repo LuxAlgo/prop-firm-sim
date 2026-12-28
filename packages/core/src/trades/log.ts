@@ -26,6 +26,24 @@ export interface ParsedTradeLog {
 
 const MS_PER_MINUTE = 60_000;
 
+export function toUtc(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  second: number,
+): number {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return Number.NaN;
+  if (hour > 23 || minute > 59 || second > 59) return Number.NaN;
+  const ms = Date.UTC(year, month - 1, day, hour, minute, second);
+  const check = new Date(ms);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return Number.NaN; // overflowed (e.g. Feb 31): refuse, never silently roll over
+  }
+  return ms;
+}
+
 /**
  * Parse a timestamp deterministically. Accepts ISO 8601 (with or without
  * offset; fractional seconds are truncated), "YYYY-MM-DD HH:mm[:ss]",
@@ -44,9 +62,9 @@ export function parseTimestamp(raw: string): number {
   );
   if (!m) return Number.NaN;
   const [, y, mo, d, h, mi, s, offset] = m;
-  let ms = Date.UTC(
+  let ms = toUtc(
     Number(y),
-    Number(mo) - 1,
+    Number(mo),
     Number(d),
     h !== undefined ? Number(h) : 0,
     mi !== undefined ? Number(mi) : 0,
