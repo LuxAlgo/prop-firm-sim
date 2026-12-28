@@ -9,7 +9,7 @@
   read as UTC unless the value carries an explicit offset.
 */
 
-import { parseTimestamp } from "../trades/log.js";
+import { parseTimestamp, toUtc } from "../trades/log.js";
 import { cleanCell } from "./csv.js";
 import { addIssue, type DateOrder, type ImportIssue } from "./model.js";
 
@@ -23,24 +23,6 @@ function expandYear(raw: string): number {
   const value = Number(raw);
   if (raw.length === 4) return value;
   return value < 70 ? 2000 + value : 1900 + value;
-}
-
-function toUtc(
-  year: number,
-  month: number,
-  day: number,
-  hour: number,
-  minute: number,
-  second: number,
-): number {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return Number.NaN;
-  if (hour > 23 || minute > 59 || second > 59) return Number.NaN;
-  const ms = Date.UTC(year, month - 1, day, hour, minute, second);
-  const check = new Date(ms);
-  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-    return Number.NaN; // overflowed (e.g. Feb 31): refuse, never silently roll over
-  }
-  return ms;
 }
 
 function apply12Hour(hourRaw: number, ampm: string | undefined): number {

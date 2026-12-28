@@ -3,6 +3,7 @@ import {
   analyzeOverlap,
   expandRecurringEvents,
   filterTradesAroundNews,
+  importTradeHistory,
   mergeTradeLogs,
   parseTimestamp,
   parseTradeLog,
@@ -28,6 +29,31 @@ const trade = (openedAt: string, r: number, extra: Partial<TradeLogEntry> = {}):
 });
 
 describe("trade log parsing", () => {
+  it.each([
+    "2026-02-29",
+    "2026-02-31",
+    "2026-15-03 10:00",
+    "2026-00-10",
+    "2026-01-01 25:00",
+    "2026-01-01T23:99",
+    "2026.02.30 10:00",
+    "2026/01/01 23:59:60",
+  ])("rejects impossible year-first timestamps: %s", (value) => {
+    expect(parseTimestamp(value)).toBeNaN();
+  });
+
+  it("validates the calendar date before applying the timezone offset", () => {
+    expect(parseTimestamp("2024-02-29T23:59:59-01:00")).toBe(Date.UTC(2024, 2, 1, 0, 59, 59));
+  });
+
+  it("skips invalid ISO dates during import instead of moving a trade to March", () => {
+    const result = importTradeHistory(
+      ["openedAt,closedAt,r", "2026-02-30T10:00:00Z,2026-02-30T11:00:00Z,-1"].join("\n"),
+    );
+    expect(result.trades).toHaveLength(0);
+    expect(result.issues.some((issue) => issue.code === "row-bad-timestamp")).toBe(true);
+  });
+
   it("parses CSV with loose headers, sorts by time, and reads times as UTC", () => {
     const { entries, warnings } = parseTradeLog(
       [
